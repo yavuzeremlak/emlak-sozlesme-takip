@@ -1,14 +1,15 @@
 import requests
 import re
+import streamlit as st
 
 def tr_lower(text):
     return text.replace("İ", "i").replace("I", "ı").lower().strip()
 
 def extract_text_from_image(file_bytes, filename):
     url = "https://api.ocr." + "space/parse/image"
+    api_key = st.secrets.get("OCR_API_KEY", "helloworld")
     payload = {
-
-        "apikey": st.secrets.get("OCR_API_KEY", "K8266791230446188957") if "st" in globals() else "SIZIN_API_ANAHTARINIZ",
+        "apikey": api_key,
 
         "language": "auto",
         "isTable": "False",

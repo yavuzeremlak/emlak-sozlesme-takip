@@ -1,3 +1,4 @@
+import io
 import streamlit as st
 import pandas as pd
 from datetime import datetime, date
@@ -18,6 +19,21 @@ def parse_date_safe(date_str):
 
 # Sayfa Ayarları
 st.set_page_config(page_title="Emlak Sözleşme Takip Sistemi", page_icon="🏢", layout="wide")
+
+# Sol Menü (Sidebar) Yazı Boyutlarını Büyütme
+st.markdown("""
+<style>
+    [data-testid="stSidebar"] .stRadio label p {
+        font-size: 18px !important;
+        font-weight: 500 !important;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+    [data-testid="stSidebar"] p {
+        font-size: 16px !important;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 # Veritabanını Başlat
 db.init_db()
@@ -263,6 +279,53 @@ def main_app():
             display_cols = ["id", "kiraci_ad", "kiraya_veren_ad", "mahalle", "cadde_sokak", "numara", "baslangic_tarihi", "bitis_tarihi", "aylik_kira", "ekleyen_kullanici"]
             st.dataframe(df[display_cols], use_container_width=True, hide_index=True)
 
+            # Tüm Arşivi Excel (.xlsx) Olarak İndirme
+            excel_df = pd.DataFrame(contracts).drop(columns=["kiraci_is_adres", "kefil_bilgisi"], errors="ignore")
+            excel_df.rename(columns={
+                "id": "Kayıt No",
+                "il_ilce": "Dairesi (İl/İlçe)",
+                "mahalle": "Mahallesi",
+                "cadde_sokak": "Cadde/Sokağı",
+                "numara": "Numarası",
+                "cinsi": "Cinsi",
+                "kiraya_veren_ad": "Kiralayan Adı Soyadı",
+                "kiraya_veren_tc": "Kiralayan T.C.",
+                "kiraya_veren_adres": "Kiralayan Adresi",
+                "kiraci_ad": "Kiracı Adı Soyadı",
+                "kiraci_tc": "Kiracı T.C.",
+                "kiraci_adres": "Kiracı Adresi",
+                "baslangic_tarihi": "Başlangıç Tarihi",
+                "bitis_tarihi": "Bitiş Tarihi",
+                "akdin_suresi": "Kira Süresi",
+                "yillik_kira": "Yıllık Kira Bedeli",
+                "aylik_kira": "Aylık Kira Bedeli",
+                "odeme_sekli": "Ödeme Şekli / IBAN",
+                "kullanim_amaci": "Kullanım Şekli",
+                "simdiki_durumu": "Durumu",
+                "demirbaslar": "Demirbaşlar",
+                "dogalgaz_no": "Doğalgaz Sayaç No",
+                "elektrik_no": "Elektrik Sayaç No",
+                "dask_no": "DASK Poliçe No",
+                "su_no": "Su Sayaç No",
+                "apartman_sifresi": "Apartman Şifresi",
+                "ekleyen_kullanici": "Sisteme Ekleyen",
+                "kayit_tarihi": "Kayıt Tarihi"
+            }, inplace=True)
+
+            excel_buffer = io.BytesIO()
+            with pd.ExcelWriter(excel_buffer, engine="openpyxl") as writer:
+                excel_df.to_excel(writer, index=False, sheet_name="Kira Sözleşmeleri")
+            excel_buffer.seek(0)
+
+            st.download_button(
+                label="📥 Tüm Arşivi Excel (.xlsx) Olarak İndir",
+                data=excel_buffer,
+                file_name=f"Emlak_Sozlesme_Arsivi_{date.today().strftime('%d_%m_%Y')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                type="primary"
+            )
+
+
             st.divider()
             st.subheader("🖨️ Sözleşme Yazdır / İndir")
             print_id = st.number_input("Word Çıktısı Alınacak Sözleşme ID", min_value=1, step=1, key="print_id_input")
@@ -290,7 +353,14 @@ def main_app():
     elif choice == "👥 Kullanıcı Yönetimi" and user["role"] == "admin":
         st.header("👥 Sistem Kullanıcıları Yönetimi")
         
+        st.info(
+            "**Yetki Rolleri Bilgilendirmesi:**\n"
+            "* **Personel:** Yeni sözleşme ekleyebilir, eski kağıt sözleşmeleri fotoğraf/PDF ile okutabilir, kayıtlı tüm sözleşmeleri arayabilir, Word veya Excel çıktısı alabilir. *(Kayıt silme ve kullanıcı ekleme yetkisi yoktur.)*\n"
+            "* **Admin (Yönetici):** Personelin yapabildiği her şeye ek olarak; sistemden hatalı sözleşmeleri silebilir ve işletmeye yeni kullanıcı (personel/yönetici) ekleyip çıkarabilir."
+        )
+        
         col1, col2 = st.columns(2)
+
         with col1:
             st.subheader("Yeni Personel / Yönetici Ekle")
             with st.form("add_user_form", clear_on_submit=True):

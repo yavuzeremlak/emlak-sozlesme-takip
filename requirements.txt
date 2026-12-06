@@ -4,4 +4,5 @@ pandas
 Pillow
 requests
 psycopg2-binary
+openpyxl
 
